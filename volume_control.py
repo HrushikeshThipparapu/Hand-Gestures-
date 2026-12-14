@@ -1,4 +1,5 @@
 import math
+import time
 
 import cv2
 import mediapipe as mp
@@ -13,6 +14,9 @@ def main():
     cap = cv2.VideoCapture(0)
     if not cap.isOpened():
         raise RuntimeError("Could not open webcam (VideoCapture index 0).")
+
+    last_action_time = 0.0
+    action_cooldown_sec = 0.15
 
     try:
         while True:
@@ -41,11 +45,22 @@ def main():
 
                     distance = math.hypot(index_x - thumb_x, index_y - thumb_y)
                     volume = int(min(max((distance - 20) / 2, 0), 100))
-                    pyautogui.press("volumedown") if volume <= 10 else pyautogui.press("volumeup")
+
+                    now = time.monotonic()
+                    action_label = "Hold"
+                    if now - last_action_time >= action_cooldown_sec:
+                        if volume <= 25:
+                            pyautogui.press("volumedown")
+                            last_action_time = now
+                            action_label = "Down"
+                        elif volume >= 65:
+                            pyautogui.press("volumeup")
+                            last_action_time = now
+                            action_label = "Up"
 
                     cv2.putText(
                         frame,
-                        f"Volume: {volume}%",
+                        f"Volume: {volume}% ({action_label})",
                         (50, 50),
                         cv2.FONT_HERSHEY_SIMPLEX,
                         1,
@@ -57,6 +72,7 @@ def main():
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
     finally:
+        hands.close()
         cap.release()
         cv2.destroyAllWindows()
 

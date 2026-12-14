@@ -8,33 +8,45 @@ KEYS = [
     ["Z", "X", "C", "V", "B", "N", "M", "Space", "Back"],
 ]
 
-KEY_WIDTH = 60
-KEY_HEIGHT = 60
-OFFSET_X = 30
+KEY_WIDTH = 54
+KEY_HEIGHT = 54
+KEY_GAP = 4
+OFFSET_X = 16
 OFFSET_Y = 150
 
 
-def draw_keyboard(img):
+def _key_width(key):
+    if key == "Space":
+        return 86
+    if key == "Back":
+        return 68
+    return KEY_WIDTH
+
+
+def _iter_key_boxes():
     for row_index, row in enumerate(KEYS):
-        for col_index, key in enumerate(row):
-            x = OFFSET_X + col_index * KEY_WIDTH + row_index * 30
-            y = OFFSET_Y + row_index * KEY_HEIGHT
-            w = KEY_WIDTH if key != "Space" else KEY_WIDTH * 3
-            h = KEY_HEIGHT
-            cv2.rectangle(img, (x, y), (x + w, y + h), (180, 180, 180), -1)
-            cv2.putText(img, key, (x + 15, y + 40), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 0), 2)
+        x = OFFSET_X + row_index * 15
+        y = OFFSET_Y + row_index * (KEY_HEIGHT + KEY_GAP)
+        for key in row:
+            w = _key_width(key)
+            yield key, x, y, w, KEY_HEIGHT
+            x += w + KEY_GAP
+
+
+def draw_keyboard(img):
+    for key, x, y, w, h in _iter_key_boxes():
+        cv2.rectangle(img, (x, y), (x + w, y + h), (180, 180, 180), -1)
+        cv2.rectangle(img, (x, y), (x + w, y + h), (70, 70, 70), 1)
+        font_scale = 0.6 if len(key) > 1 else 0.9
+        text_x = x + 10 if len(key) > 1 else x + 18
+        cv2.putText(img, key, (text_x, y + 36), cv2.FONT_HERSHEY_SIMPLEX, font_scale, (0, 0, 0), 2)
     return img
 
 
-def get_key_at_pos(x, y):
-    for row_index, row in enumerate(KEYS):
-        for col_index, key in enumerate(row):
-            key_x = OFFSET_X + col_index * KEY_WIDTH + row_index * 30
-            key_y = OFFSET_Y + row_index * KEY_HEIGHT
-            w = KEY_WIDTH if key != "Space" else KEY_WIDTH * 3
-            h = KEY_HEIGHT
-            if key_x < x < key_x + w and key_y < y < key_y + h:
-                return key, key_x, key_y, w, h
+def get_key_at_pos(px, py):
+    for key, key_x, key_y, w, h in _iter_key_boxes():
+        if key_x < px < key_x + w and key_y < py < key_y + h:
+            return key, key_x, key_y, w, h
     return None, None, None, None, None
 
 
@@ -67,8 +79,9 @@ def main():
             frame = cv2.flip(frame, 1)
             draw_keyboard(frame)
 
-            cv2.rectangle(frame, (30, 50), (600, 100), (0, 0, 0), -1)
-            cv2.putText(frame, typed_text, (40, 85), cv2.FONT_HERSHEY_SIMPLEX, 1.5, (255, 255, 255), 2)
+            cv2.rectangle(frame, (20, 50), (620, 100), (0, 0, 0), -1)
+            display_text = typed_text[-18:]
+            cv2.putText(frame, display_text, (30, 85), cv2.FONT_HERSHEY_SIMPLEX, 1.1, (255, 255, 255), 2)
 
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             result = hands.process(rgb)
@@ -106,6 +119,7 @@ def main():
             if cv2.waitKey(1) & 0xFF == 27:  # ESC to exit
                 break
     finally:
+        hands.close()
         cap.release()
         cv2.destroyAllWindows()
 
